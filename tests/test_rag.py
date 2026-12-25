@@ -36,8 +36,11 @@ class FakeIndex:
         rows = self.spaces.get(namespace, {})
         return SimpleNamespace(vectors={i: rows[i] for i in ids if i in rows})
 
-    def query(self, vector, top_k, namespace, include_metadata):
-        rows = list(self.spaces.get(namespace, {}).values())[:top_k]
+    def query(self, vector, top_k, namespace, include_metadata, filter=None):
+        rows = list(self.spaces.get(namespace, {}).values())
+        if filter:
+            rows = [r for r in rows if r["metadata"]["source"] == filter["source"]["$eq"]]
+        rows = rows[:top_k]
         return SimpleNamespace(
             matches=[
                 SimpleNamespace(id=r["id"], score=0.8, metadata=r["metadata"]) for r in rows
@@ -96,6 +99,13 @@ def test_retrieval_is_isolated_by_ticker_and_reindexing_does_not_duplicate():
     assert docs[0].source == "10-K 1"
     assert docs[0].section == "Item 1A"
     assert r.retrieve("CCC", "risk") == []
+
+
+def test_newer_filing_hides_the_older_one():
+    r = retriever()
+    r.add_filing("AAA", "10-K 2024", {"Item 1A": RISK})
+    r.add_filing("AAA", "10-K 2025", {"Item 7": MDNA})
+    assert [d.source for d in r.retrieve("AAA", "risk")] == ["10-K 2025"]
 
 
 class LaggingIndex(FakeIndex):
