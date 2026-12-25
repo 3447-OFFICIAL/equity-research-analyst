@@ -24,6 +24,7 @@ class PineconeRetriever:
         self.visible_timeout = visible_timeout
         self.index = index
         self.embeddings = embeddings
+        self.current: dict[str, str] = {}  # ticker -> filing indexed last
 
     def add_filing(self, ticker: str, source: str, sections: dict[str, str]) -> int:
         chunks = [
@@ -48,6 +49,7 @@ class PineconeRetriever:
             )
         if chunks:
             self._wait_until_visible(ticker, chunks[-1][0])
+            self.current[ticker] = source
         return len(chunks)
 
     def _wait_until_visible(self, ticker: str, chunk_id: str) -> None:
@@ -59,11 +61,14 @@ class PineconeRetriever:
             time.sleep(0.5)
 
     def retrieve(self, ticker: str, query: str, top_k: int = 5) -> list[RetrievedDocument]:
+        """Once a filing is indexed here, older filings for that ticker are left out."""
+        source = self.current.get(ticker)
         response = self.index.query(
             vector=self.embeddings.embed_query(query),
             top_k=top_k,
             namespace=ticker,
             include_metadata=True,
+            filter={"source": {"$eq": source}} if source else None,
         )
         return [
             RetrievedDocument(
