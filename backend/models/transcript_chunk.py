@@ -17,5 +17,6 @@ class TranscriptChunk(Base):
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     embedding_id: Mapped[str | None] = mapped_column(String(255))
-    metadata: Mapped[dict] = mapped_column(JSONB, server_default='{}')
+    # "metadata" is reserved by SQLAlchemy, so only the column keeps that name.
+    meta: Mapped[dict] = mapped_column("metadata", JSONB, server_default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

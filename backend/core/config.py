@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://equity:equity@localhost:5432/equity_research"
     pinecone_api_key: str
     pinecone_index: str = "equity-research"
+    pinecone_cloud: str = "aws"
+    pinecone_region: str = "us-east-1"
     openai_api_key: str
     fmp_api_key: str = Field(default="demo", description="FMP API Key")
     sec_user_agent: str = Field(default="AI Equity Research Analyst contact@example.com")
