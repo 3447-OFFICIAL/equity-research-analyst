@@ -9,18 +9,18 @@ def generate_pdf_report(data: dict, output_path: str):
     Renders the Jinja2 HTML template with agent data and compiles to PDF.
     """
     templates_dir = os.path.join(os.path.dirname(__file__), "templates")
-    env = Environment(loader=FileSystemLoader(templates_dir))
+    env = Environment(loader=FileSystemLoader(templates_dir), autoescape=True)
     template = env.get_template("institutional.html")
     
     # Inject live data
     html_out = template.render(
         ticker=data.get("ticker", "UNKNOWN"),
         date=datetime.now().strftime("%Y-%m-%d"),
-        recommendation=data.get("final_recommendation", "HOLD"),
+        recommendation=data.get("recommendation", "HOLD"),
         confidence=data.get("confidence", 0.0),
         thesis=data.get("thesis", "No thesis provided."),
-        bull_case=data.get("bull_case_citations", []),
-        bear_case=data.get("bear_case_citations", []),
+        bull_case=data.get("bull_case", []),
+        bear_case=data.get("bear_case", []),
         val_bear=data.get("val_bear", 0),
         val_base=data.get("val_base", 0),
         val_bull=data.get("val_bull", 0),

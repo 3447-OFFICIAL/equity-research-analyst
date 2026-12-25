@@ -1,63 +1,98 @@
-import uuid
-from dataclasses import dataclass, field
-from typing import Any
-from pinecone import Pinecone
-from langchain_openai import OpenAIEmbeddings
+import time
+from dataclasses import dataclass
 
-from backend.core.config import settings
+from backend.rag.sections import chunk_text
+
+EMBEDDING_MODEL = "text-embedding-3-small"
+EMBEDDING_DIMENSION = 1536
+_BATCH = 100
+
 
 @dataclass(frozen=True)
 class RetrievedDocument:
     id: str
     text: str
     source: str
+    section: str
     score: float
-    metadata: dict[str, Any] = field(default_factory=dict)
+
 
 class PineconeRetriever:
-    def __init__(self):
-        self.pc = Pinecone(api_key=settings.pinecone_api_key)
-        # In production, check if index exists first
-        # self.index = self.pc.Index(settings.pinecone_index)
-        self.embeddings = OpenAIEmbeddings(openai_api_key=settings.openai_api_key)
+    """Filing chunks in Pinecone, one namespace per ticker so companies never mix."""
 
-    async def add_documents(self, texts: list[str], metadatas: list[dict[str, Any]]) -> None:
-        if not texts:
-            return
-        
-        vectors = await self.embeddings.aembed_documents(texts)
-        records = []
-        for text, vector, metadata in zip(texts, vectors, metadatas):
-            doc_id = str(uuid.uuid4())
-            metadata["text"] = text  # Store text in metadata for retrieval
-            records.append((doc_id, vector, metadata))
-            
-        # self.index.upsert(vectors=records)
-        print(f"Mock: Upserted {len(records)} vectors to Pinecone")
+    def __init__(self, index, embeddings, visible_timeout: float = 60):
+        self.visible_timeout = visible_timeout
+        self.index = index
+        self.embeddings = embeddings
 
-    async def retrieve_documents(self, query: str, filters: dict[str, Any] | None = None, top_k: int = 5) -> list[RetrievedDocument]:
-        """Retrieve candidate source documents from the vector store."""
-        query_vector = await self.embeddings.aembed_query(query)
-        
-        # mock response since we might not have a real pinecone index
-        # response = self.index.query(vector=query_vector, filter=filters, top_k=top_k, include_metadata=True)
-        # return [RetrievedDocument(id=m.id, text=m.metadata["text"], source=m.metadata.get("source", ""), score=m.score, metadata=m.metadata) for m in response.matches]
-        
+    def add_filing(self, ticker: str, source: str, sections: dict[str, str]) -> int:
+        chunks = [
+            # Deterministic ids: indexing the same filing again overwrites it.
+            (f"{ticker}:{source}:{section}:{i}", section, text)
+            for section, body in sections.items()
+            for i, text in enumerate(chunk_text(body))
+        ]
+        for start in range(0, len(chunks), _BATCH):
+            batch = chunks[start : start + _BATCH]
+            vectors = self.embeddings.embed_documents([text for _, _, text in batch])
+            self.index.upsert(
+                vectors=[
+                    {
+                        "id": chunk_id,
+                        "values": values,
+                        "metadata": {"text": text, "source": source, "section": section},
+                    }
+                    for (chunk_id, section, text), values in zip(batch, vectors, strict=True)
+                ],
+                namespace=ticker,
+            )
+        if chunks:
+            self._wait_until_visible(ticker, chunks[-1][0])
+        return len(chunks)
+
+    def _wait_until_visible(self, ticker: str, chunk_id: str) -> None:
+        """Pinecone is eventually consistent: querying too early looks like "no evidence"."""
+        deadline = time.monotonic() + self.visible_timeout
+        while chunk_id not in self.index.fetch(ids=[chunk_id], namespace=ticker).vectors:
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"Pinecone did not return {chunk_id} after indexing")
+            time.sleep(0.5)
+
+    def retrieve(self, ticker: str, query: str, top_k: int = 5) -> list[RetrievedDocument]:
+        response = self.index.query(
+            vector=self.embeddings.embed_query(query),
+            top_k=top_k,
+            namespace=ticker,
+            include_metadata=True,
+        )
         return [
             RetrievedDocument(
-                id="mock-123", 
-                text="Mock retrieved text related to the query.", 
-                source="Mock SEC 10-K", 
-                score=0.95
+                id=m.id,
+                text=m.metadata["text"],
+                source=m.metadata["source"],
+                section=m.metadata["section"],
+                score=float(m.score),
             )
+            for m in response.matches
         ]
 
 
-def rank_documents(query: str, documents: list[RetrievedDocument]) -> list[RetrievedDocument]:
-    """Rank retrieved documents for downstream agent context."""
-    return sorted(documents, key=lambda document: document.score, reverse=True)
+def build_retriever() -> PineconeRetriever:
+    """Connect to the configured Pinecone index, creating it on first use."""
+    from langchain_openai import OpenAIEmbeddings
+    from pinecone import Pinecone, ServerlessSpec
 
+    from backend.core.config import settings
 
-def citation_builder(documents: list[RetrievedDocument]) -> list[dict[str, Any]]:
-    """Build structured citations from retrieved source metadata."""
-    return [{"id": doc.id, "source": doc.source, "metadata": doc.metadata} for doc in documents]
+    pc = Pinecone(api_key=settings.pinecone_api_key)
+    if settings.pinecone_index not in pc.list_indexes().names():
+        pc.create_index(
+            name=settings.pinecone_index,
+            dimension=EMBEDDING_DIMENSION,
+            metric="cosine",
+            spec=ServerlessSpec(cloud=settings.pinecone_cloud, region=settings.pinecone_region),
+        )
+    return PineconeRetriever(
+        pc.Index(settings.pinecone_index),
+        OpenAIEmbeddings(model=EMBEDDING_MODEL, api_key=settings.openai_api_key),
+    )

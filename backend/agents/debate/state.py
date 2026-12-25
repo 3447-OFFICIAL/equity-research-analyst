@@ -1,15 +1,18 @@
-import operator
-from typing import Annotated, TypedDict, Any
+from typing import TypedDict
 
-class DebateState(TypedDict):
+
+class DebateState(TypedDict, total=False):
+    # Each case is written by one node and replaced on every round.
     ticker: str
-    sec_data: dict[str, Any]
-    earnings_data: dict[str, Any]
-    bull_case: Annotated[list[str], operator.add]
-    bear_case: Annotated[list[str], operator.add]
-    risk_factors: Annotated[list[str], operator.add]
-    valuation: dict[str, Any]
-    committee_feedback: list[str]
+    bull_case: list[dict]
+    bear_case: list[dict]
+    risk_factors: list[dict]
+    valuation: list[dict]
+    bull_proposed: int
+    bear_proposed: int
+    risk_proposed: int
+    val_proposed: int
+    committee_feedback: str
     reflection_count: int
     final_recommendation: str
     confidence: float

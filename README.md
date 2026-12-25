@@ -29,15 +29,17 @@ By combining stochastic mathematical models (Monte Carlo, Altman Z-Score) with L
 
 ## ✨ Key Features
 
-- ⚖️ **Multi-Agent Debate Framework:** Parallelized Hub-and-Spoke model where Bull, Bear, Risk, and Valuation analysts actively debate before an Investment Committee reaches a verdict.
-- 📑 **Citation-Grounded Research:** Every AI-generated claim is immutably linked to the original vector chunk, section, and document source. No hallucinations.
-- 🏛️ **SEC Filing Analysis:** Asynchronous ingestion of EDGAR filings, intelligently chunked for semantic retrieval.
-- 📞 **Earnings Call Intelligence:** Natural language processing of quarterly earnings transcripts to extract management sentiment and Q&A nuances.
-- 🎲 **Monte Carlo Valuation:** Vectorized NumPy engine simulating 10,000 parallel DCF paths (Revenue, Margin, WACC) in milliseconds.
-- ⚠️ **Altman Z & Piotroski F Risk Scoring:** Deterministic mathematical models for assessing bankruptcy probability and operational health.
-- 📈 **Portfolio Analytics:** Multi-asset intelligence calculating Sharpe ratios and Pearson correlation matrices.
-- 🧠 **LangGraph Orchestration:** Complex stateful graphs enabling agent reflection and retry loops.
-- ⚡ **Real-Time WebSocket Updates:** A gorgeous React UI streaming AI thought processes in real-time.
+- ⚖️ **Multi-Agent Debate:** Bull, Bear, Risk and Valuation analysts run in parallel in LangGraph, then an Investment Committee decides BUY, HOLD or SELL.
+- 📑 **Source-Cited Claims:** Each claim names a retrieved chunk and quotes it. Code checks the quote is really in that chunk and drops claims that fail. This proves the words are in the filing, not that they imply the claim.
+- 📊 **Confidence Scoring:** Computed from the checks (share of claims verified, scaled down when few chunks are cited), never taken from the model. With nothing verified the answer is HOLD at 0.
+- 🏛️ **10-K Retrieval:** Risk Factors (Item 1A) and MD&A (Item 7) are chunked into Pinecone, one namespace per ticker.
+- 🎲 **Monte Carlo Valuation** and ⚠️ **Altman Z / Piotroski F** risk models, as standalone modules.
+
+**Not built yet:** earnings transcript ingestion (the service returns placeholder text, so it is not indexed), competitor benchmarking, and the React UI, which still shows mock progress.
+
+### Usage
+
+`POST /reports/{ticker}?cik=...` queues a report; `GET /reports/task/{task_id}` returns it with its citations.
 
 ---
 
@@ -136,8 +138,9 @@ CELERY_RESULT_BACKEND=redis://redis:6379/0
 # AI APIs
 OPENAI_API_KEY=sk-...
 PINECONE_API_KEY=...
-PINECONE_ENVIRONMENT=...
-PINECONE_INDEX_NAME=equity-research
+PINECONE_INDEX=equity-research
+PINECONE_CLOUD=aws
+PINECONE_REGION=us-east-1
 
 # Observability
 LANGCHAIN_TRACING_V2=true
@@ -170,7 +173,6 @@ equity-research-analyst/
 ├── ingestion/                # Data Pipelines
 │   ├── sec/                  # EDGAR 10-K Fetching
 │   └── earnings/             # Transcript Parsing
-├── evals/                    # Evaluation Benchmarks
 ├── infrastructure/           # IaC
 │   ├── terraform/            # AWS Deployment
 │   └── helm/                 # K8s Manifests
@@ -185,7 +187,7 @@ equity-research-analyst/
 - [x] Pinecone RAG implementation
 - [x] SEC 10-K Ingestion Pipeline
 - [x] LangGraph Agent Orchestration
-- [x] React WebSocket UI
+- [ ] React WebSocket UI (mock only)
 - [x] Multi-Agent Debate Framework (Phase 7)
 - [x] Monte Carlo DCF Engine
 - [x] Verifiable Citations
@@ -193,14 +195,6 @@ equity-research-analyst/
 - [ ] Integration with Bloomberg Terminal API
 - [ ] Custom Llama 3 70B Finetune
 - [ ] PDF Export Engine
-
----
-
-## 📊 Performance Metrics
-
-- **Latency**: Sub-3 second p99 for Quant Engine queries; ~45s for complete multi-agent debate resolution.
-- **Accuracy**: 100% deterministic mathematical accuracy via NumPy.
-- **Retrieval Quality**: >85% recall measured via DeepEval/Ragas benchmarks.
 
 ---
 

@@ -41,8 +41,8 @@
         <h3>Bull Case</h3>
         <ul>
             {% for item in bull_case %}
-            <li>{{ item.claim }} <br><span class="citation">Source: {{ item.source_document }} ({{ item.section }})</span></li>
-            {% end %}
+            <li>{{ item.claim }} <br><span class="citation">"{{ item.quote }}" &mdash; {{ item.source_document }}, {{ item.section }}</span></li>
+            {% endfor %}
         </ul>
     </div>
 
@@ -50,11 +50,12 @@
         <h3>Bear Case & Risks</h3>
         <ul>
             {% for item in bear_case %}
-            <li>{{ item.claim }} <br><span class="citation">Source: {{ item.source_document }} ({{ item.section }})</span></li>
-            {% end %}
+            <li>{{ item.claim }} <br><span class="citation">"{{ item.quote }}" &mdash; {{ item.source_document }}, {{ item.section }}</span></li>
+            {% endfor %}
         </ul>
     </div>
 
+    {% if val_base %}
     <div class="section">
         <h3>Quantitative Valuation (Monte Carlo)</h3>
         <table>
@@ -65,6 +66,7 @@
         </table>
         <p>Probability Undervalued: {{ prob_undervalued }}%</p>
     </div>
+    {% endif %}
 
 </body>
 </html>
