@@ -21,9 +21,13 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     celery_broker_url: str = "redis://localhost:6379/0"
     celery_result_backend: str = "redis://localhost:6379/0"
-    langchain_tracing_v2: bool = True
+    langchain_tracing_v2: bool = False
     langchain_api_key: str | None = None
     langchain_project: str = "equity-research-analyst"
+    ws_ticket_ttl_seconds: int = 60
+    admin_email: str | None = None
+    admin_password: str | None = None
+
 
 @lru_cache
 def get_settings() -> Settings:

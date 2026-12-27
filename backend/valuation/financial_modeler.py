@@ -1,6 +1,7 @@
 from typing import Any
-import httpx
-from backend.valuation.dcf import calculate_dcf, DCFResult
+
+from backend.valuation.dcf import DCFResult, calculate_dcf
+
 
 class FinancialModelerAgent:
     def __init__(self):

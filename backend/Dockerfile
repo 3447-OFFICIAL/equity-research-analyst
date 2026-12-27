@@ -15,9 +15,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 RUN useradd -m appuser
 COPY --chown=appuser:appuser backend ./backend
 COPY --chown=appuser:appuser ingestion ./ingestion
+COPY --chown=appuser:appuser alembic ./alembic
+COPY --chown=appuser:appuser alembic.ini ./alembic.ini
 
 USER appuser
 
 EXPOSE 8000
 
-CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]

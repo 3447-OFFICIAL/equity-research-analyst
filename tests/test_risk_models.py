@@ -1,5 +1,10 @@
-import pytest
-from backend.quant.risk_models import calculate_altman_z, calculate_piotroski_f, generate_risk_report, RiskLevel
+from backend.quant.risk_models import (
+    RiskLevel,
+    calculate_altman_z,
+    calculate_piotroski_f,
+    generate_risk_report,
+)
+
 
 def test_altman_z():
     z = calculate_altman_z(

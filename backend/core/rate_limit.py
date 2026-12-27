@@ -1,26 +1,44 @@
-import time
-from fastapi import HTTPException, Request
-from backend.core.config import get_settings
+"""Redis-backed request rate limiter dependency compatible with all FastAPI versions."""
 
-# In a real enterprise app, we'd use a Redis client here
-# import redis.asyncio as redis
-# redis_client = redis.from_url(get_settings().celery_broker_url)
+import redis.asyncio as redis
+from fastapi import HTTPException, Request, status
 
-async def check_rate_limit(request: Request, limit: int = 10, window: int = 60):
-    """
-    Token bucket rate limiter using Redis.
-    Throws HTTP 429 if limit exceeded.
-    """
-    client_ip = request.client.host
-    key = f"rate_limit:{client_ip}"
-    
-    # Pseudo-code for Redis transaction:
-    # current = await redis_client.get(key)
-    # if current and int(current) >= limit:
-    #     raise HTTPException(status_code=429, detail="Too Many Requests")
-    # pipe = redis_client.pipeline()
-    # pipe.incr(key)
-    # pipe.expire(key, window)
-    # await pipe.execute()
-    
-    return True
+_redis_client: redis.Redis | None = None
+
+_INCR_WITH_EXPIRE_LUA = """
+local current = redis.call("INCR", KEYS[1])
+if current == 1 then
+    redis.call("EXPIRE", KEYS[1], ARGV[1])
+end
+return current
+"""
+
+
+def init_rate_limiter(client: redis.Redis) -> None:
+    global _redis_client
+    _redis_client = client
+
+
+def close_rate_limiter() -> None:
+    global _redis_client
+    _redis_client = None
+
+
+class RateLimiter:
+    def __init__(self, times: int = 10, seconds: int = 60):
+        self.times = times
+        self.seconds = seconds
+
+    async def __call__(self, request: Request) -> None:
+        if _redis_client is None:
+            return
+        client_host = request.client.host if request.client else "unknown"
+        route_key = f"{request.method}:{request.url.path}"
+        key = f"rate_limit:{route_key}:{client_host}"
+        count = int(await _redis_client.eval(_INCR_WITH_EXPIRE_LUA, 1, key, self.seconds))
+        if count > self.times:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too Many Requests",
+                headers={"Retry-After": str(self.seconds)},
+            )

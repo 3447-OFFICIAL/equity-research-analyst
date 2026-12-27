@@ -1,7 +1,9 @@
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
+from uuid import uuid4
+
+import bcrypt
 import jwt
-from datetime import datetime, timedelta
-from typing import Optional, Annotated
-from passlib.context import CryptContext
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
@@ -12,56 +14,84 @@ from backend.models.user import User
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
+MAX_BCRYPT_BYTES = 72
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/v1/auth/login")
+DbSession = Annotated[Session, Depends(get_db)]
+
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    if not plain_password or not hashed_password:
+        return False
+    password_bytes = plain_password.encode("utf-8")
+    if len(password_bytes) > MAX_BCRYPT_BYTES:
+        return False
+    try:
+        return bcrypt.checkpw(password_bytes, hashed_password.encode("utf-8"))
+    except ValueError:
+        return False
+
 
 def get_password_hash(password: str) -> str:
-    return pwd_context.hash(password)
+    password_bytes = password.encode("utf-8")
+    if not password_bytes:
+        raise ValueError("Password must not be empty")
+    if len(password_bytes) > MAX_BCRYPT_BYTES:
+        raise ValueError(f"Password must not exceed {MAX_BCRYPT_BYTES} UTF-8 bytes")
+    return bcrypt.hashpw(password_bytes, bcrypt.gensalt()).decode("utf-8")
 
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+
+def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     to_encode = data.copy()
-    if expires_delta:
-        expire = datetime.utcnow() + expires_delta
-    else:
-        expire = datetime.utcnow() + timedelta(minutes=15)
-    to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(to_encode, settings.secret_key, algorithm=ALGORITHM)
-    return encoded_jwt
+    now = datetime.now(UTC)
+    expire = now + (expires_delta if expires_delta is not None else timedelta(minutes=15))
+    to_encode.update({"iat": int(now.timestamp()), "exp": expire, "jti": uuid4().hex})
+    return jwt.encode(to_encode, settings.secret_key, algorithm=ALGORITHM)
 
-async def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], db: Session = Depends(get_db)) -> User:
+
+def decode_access_token(token: str) -> dict:
+    return jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])
+
+
+async def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)], db: DbSession
+) -> User:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])
-        email: str = payload.get("sub")
-        if email is None:
+        payload = decode_access_token(token)
+        email: str | None = payload.get("sub")
+        if not email:
             raise credentials_exception
-    except jwt.InvalidTokenError:
-        raise credentials_exception
-        
+    except jwt.InvalidTokenError as exc:
+        raise credentials_exception from exc
+
     user = db.query(User).filter(User.email == email).first()
     if user is None:
         raise credentials_exception
     return user
 
-async def get_current_active_user(current_user: Annotated[User, Depends(get_current_user)]) -> User:
+
+async def get_current_active_user(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> User:
     if not current_user.is_active:
-        raise HTTPException(status_code=400, detail="Inactive user")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Inactive user")
     return current_user
 
+
 def require_role(allowed_roles: list[str]):
-    async def role_checker(current_user: Annotated[User, Depends(get_current_active_user)]):
+    async def role_checker(
+        current_user: Annotated[User, Depends(get_current_active_user)],
+    ) -> User:
         if current_user.role not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Not enough privileges"
+                detail="Not enough privileges",
             )
         return current_user
+
     return role_checker

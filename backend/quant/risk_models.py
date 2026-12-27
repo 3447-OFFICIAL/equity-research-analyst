@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from enum import Enum
 
+
 class RiskLevel(Enum):
     LOW = "LOW"
     MODERATE = "MODERATE"
@@ -52,15 +53,24 @@ def calculate_piotroski_f(
     Piotroski F-Score (0-9)
     """
     score = 0
-    if roa > 0: score += 1
-    if cfo > 0: score += 1
-    if delta_roa > 0: score += 1
-    if accrual > 0: score += 1 # CFO > Net Income
-    if delta_leverage < 0: score += 1 # Decreasing debt
-    if delta_liquidity > 0: score += 1 # Increasing current ratio
-    if equity_issued <= 0: score += 1 # No dilution
-    if delta_margin > 0: score += 1
-    if delta_turnover > 0: score += 1
+    if roa > 0:
+        score += 1
+    if cfo > 0:
+        score += 1
+    if delta_roa > 0:
+        score += 1
+    if accrual > 0:  # CFO > Net Income
+        score += 1
+    if delta_leverage < 0:  # Decreasing debt
+        score += 1
+    if delta_liquidity > 0:  # Increasing current ratio
+        score += 1
+    if equity_issued <= 0:  # No dilution
+        score += 1
+    if delta_margin > 0:
+        score += 1
+    if delta_turnover > 0:
+        score += 1
     
     return score
 

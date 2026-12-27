@@ -1,6 +1,7 @@
 import numpy as np
 from pydantic import BaseModel
 
+
 class MonteCarloResult(BaseModel):
     bear_case: float
     base_case: float
@@ -25,6 +26,13 @@ def run_monte_carlo_dcf(
     Calculates 10th, 50th, and 90th percentile intrinsic values per share.
     """
     
+    if shares_outstanding <= 0:
+        raise ValueError("shares_outstanding must be positive")
+    if simulations <= 0:
+        raise ValueError("simulations must be positive")
+    if years <= 0:
+        raise ValueError("years must be positive")
+
     # Generate random normal distributions for each variable
     np.random.seed(42) # For reproducibility in testing
     
@@ -34,7 +42,8 @@ def run_monte_carlo_dcf(
     
     # Ensure realistic bounds
     waccs = np.clip(waccs, 0.04, 0.25)
-    terminal_growths = np.clip(terminal_growths, 0.0, np.minimum(waccs - 0.01, 0.05)) # Terminal growth must be < WACC
+    # Terminal growth must be < WACC
+    terminal_growths = np.clip(terminal_growths, 0.0, np.minimum(waccs - 0.01, 0.05))
     
     # Array to hold Present Value for each simulation
     total_pv = np.zeros(simulations)

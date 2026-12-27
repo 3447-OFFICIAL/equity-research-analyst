@@ -1,10 +1,13 @@
-import httpx
-from typing import Dict, Any, List
+from typing import Any
 from urllib.parse import quote
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
-from backend.market_data.base import MarketDataProvider
+
+import httpx
+from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
+
 from backend.core.config import settings
 from backend.core.guardrails import validate_ticker
+from backend.market_data.base import MarketDataProvider
+
 
 class FMPClient(MarketDataProvider):
     """
@@ -37,18 +40,18 @@ class FMPClient(MarketDataProvider):
             return data[0].get("price", 0.0)
         return 0.0
         
-    async def get_historical_prices(self, ticker: str, days: int = 365) -> List[Dict[str, Any]]:
+    async def get_historical_prices(self, ticker: str, days: int = 365) -> list[dict[str, Any]]:
         safe_ticker = quote(validate_ticker(ticker))
         # This endpoint returns last X days of prices
         data = await self._fetch(f"historical-price-full/{safe_ticker}")
         return data.get("historical", [])[:days]
         
-    async def get_company_profile(self, ticker: str) -> Dict[str, Any]:
+    async def get_company_profile(self, ticker: str) -> dict[str, Any]:
         safe_ticker = quote(validate_ticker(ticker))
         data = await self._fetch(f"profile/{safe_ticker}")
         return data[0] if data else {}
         
-    async def get_analyst_estimates(self, ticker: str) -> Dict[str, Any]:
+    async def get_analyst_estimates(self, ticker: str) -> dict[str, Any]:
         safe_ticker = quote(validate_ticker(ticker))
         data = await self._fetch(f"analyst-estimates/{safe_ticker}")
         return data[0] if data else {}

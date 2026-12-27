@@ -1,5 +1,5 @@
-import pytest
 from backend.quant.monte_carlo import run_monte_carlo_dcf
+
 
 def test_monte_carlo_dcf_vectorization():
     result = run_monte_carlo_dcf(

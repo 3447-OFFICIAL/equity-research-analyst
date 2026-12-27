@@ -1,7 +1,5 @@
-import json
 # import redis.asyncio as redis
 from backend.market_data.fmp_client import FMPClient
-from backend.core.config import get_settings
 
 # Assume a global redis_client exists in production
 # redis_client = redis.from_url(get_settings().celery_broker_url)
@@ -20,13 +18,6 @@ class UnifiedMarketDataService:
         Gathers everything needed for a complete Bloomberg-style terminal view.
         Uses Redis to cache the expensive unified document for 1 hour.
         """
-        cache_key = f"market_intel:{ticker}"
-        
-        # Pseudo-code for Redis cache check
-        # cached = await redis_client.get(cache_key)
-        # if cached:
-        #     return json.loads(cached)
-            
         # Fetch concurrently
         profile = await self.primary_provider.get_company_profile(ticker)
         price = await self.primary_provider.get_realtime_price(ticker)

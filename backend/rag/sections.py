@@ -12,8 +12,8 @@ _SECTIONS = {
 def extract_sections(filing_html: str) -> dict[str, str]:
     """Return Risk Factors and MD&A from a 10-K.
 
-    ponytail: headings are matched at line starts and the longest span wins, which
-    skips the table of contents. Filings that only cross-reference a section yield
+    Headings are matched at line starts and the longest span wins, which skips
+    the table of contents. Filings that only cross-reference a section yield
     little text for it.
     """
     text = BeautifulSoup(filing_html, "lxml").get_text(separator="\n").replace("\xa0", " ")
@@ -31,5 +31,11 @@ def extract_sections(filing_html: str) -> dict[str, str]:
 
 
 def chunk_text(text: str, size: int = 1500, overlap: int = 200) -> list[str]:
+    if size <= 0:
+        raise ValueError("size must be positive")
+    if overlap < 0 or overlap >= size:
+        raise ValueError("overlap must satisfy 0 <= overlap < size")
+    if not text:
+        return []
     step = size - overlap
     return [text[i : i + size] for i in range(0, max(len(text) - overlap, 1), step)]

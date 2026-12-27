@@ -1,17 +1,24 @@
-from sqlalchemy import Column, Integer, String, Numeric, ForeignKey
+from decimal import Decimal
+
+from sqlalchemy import BigInteger, ForeignKey, Numeric, String
+from sqlalchemy.orm import Mapped, mapped_column
+
 from backend.models.company import Base
+
 
 class Portfolio(Base):
     __tablename__ = "portfolios"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(255), nullable=False)
-    # user_id = Column(Integer, ForeignKey("users.id")) # Assuming user table exists
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+
 
 class PortfolioAsset(Base):
     __tablename__ = "portfolio_assets"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    portfolio_id = Column(Integer, ForeignKey("portfolios.id"))
-    ticker = Column(String(10), nullable=False)
-    weight = Column(Numeric, nullable=False) # e.g. 0.25 for 25%
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, index=True)
+    portfolio_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("portfolios.id", ondelete="CASCADE"), nullable=True
+    )
+    ticker: Mapped[str] = mapped_column(String(16), nullable=False)
+    weight: Mapped[Decimal] = mapped_column(Numeric, nullable=False)

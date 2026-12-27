@@ -1,5 +1,7 @@
 import pytest
-from backend.valuation.dcf import calculate_dcf, DCFResult
+
+from backend.valuation.dcf import DCFResult, calculate_dcf
+
 
 def test_calculate_dcf_basic():
     result = calculate_dcf(

@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
-from typing import Dict, Any, List
+from typing import Any
+
 
 class MarketDataProvider(ABC):
     """
@@ -12,13 +13,13 @@ class MarketDataProvider(ABC):
         pass
         
     @abstractmethod
-    async def get_historical_prices(self, ticker: str, days: int = 365) -> List[Dict[str, Any]]:
+    async def get_historical_prices(self, ticker: str, days: int = 365) -> list[dict[str, Any]]:
         pass
         
     @abstractmethod
-    async def get_company_profile(self, ticker: str) -> Dict[str, Any]:
+    async def get_company_profile(self, ticker: str) -> dict[str, Any]:
         pass
         
     @abstractmethod
-    async def get_analyst_estimates(self, ticker: str) -> Dict[str, Any]:
+    async def get_analyst_estimates(self, ticker: str) -> dict[str, Any]:
         pass

@@ -1,11 +1,9 @@
-import re
-
 import httpx
 from fastapi import HTTPException
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from backend.core.config import settings
-from backend.core.guardrails import validate_ticker
+from backend.core.guardrails import validate_cik, validate_ticker
 
 
 class SECFilingIngestionService:
@@ -21,8 +19,7 @@ class SECFilingIngestionService:
     async def download_10k(self, ticker: str, cik: str) -> tuple[str, str]:
         """Return (document label, HTML) for the company's latest 10-K."""
         ticker = validate_ticker(ticker)
-        if not re.match(r"^\d{1,10}$", cik):
-            raise HTTPException(status_code=400, detail="Invalid CIK format")
+        cik = validate_cik(cik)
 
         async with httpx.AsyncClient(timeout=30) as client:
             response = await client.get(

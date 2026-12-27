@@ -22,8 +22,12 @@ def calculate_dcf(
         raise ValueError("periods must be positive")
 
     projected_fcfs = [starting_fcf * ((1 + growth_rate) ** year) for year in range(1, periods + 1)]
-    present_value_fcfs = sum(fcf / ((1 + discount_rate) ** year) for year, fcf in enumerate(projected_fcfs, start=1))
-    terminal_value = projected_fcfs[-1] * (1 + terminal_growth_rate) / (discount_rate - terminal_growth_rate)
+    present_value_fcfs = sum(
+        fcf / ((1 + discount_rate) ** year) for year, fcf in enumerate(projected_fcfs, start=1)
+    )
+    terminal_value = (
+        projected_fcfs[-1] * (1 + terminal_growth_rate) / (discount_rate - terminal_growth_rate)
+    )
     present_value_terminal = terminal_value / ((1 + discount_rate) ** periods)
     intrinsic_value = present_value_fcfs + present_value_terminal
     margin_of_safety = None

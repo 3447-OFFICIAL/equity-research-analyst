@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from backend.app.v1 import companies, filings, health, reports, auth
+from backend.app.v1 import auth, companies, filings, health, reports
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["health"])
